@@ -1,0 +1,196 @@
+{
+  "entities": {
+    "StudyPlan": {
+      "title": "StudyPlan",
+      "description": "User's long-term exam preparation plan (6 months, 1 year, 2 years, or custom).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "examGoal": { "type": "string", "description": "Main target exam e.g. UPSC, MPPSC, SSC, Railway, MP Police, B.Tech" },
+        "title": { "type": "string", "description": "Study plan title" },
+        "durationType": { "type": "string", "enum": ["SIX_MONTHS", "ONE_YEAR", "TWO_YEARS", "CUSTOM"] },
+        "durationDays": { "type": "integer", "description": "Total study duration in days" },
+        "startDate": { "type": "string", "description": "Plan start date YYYY-MM-DD" },
+        "examDate": { "type": "string", "description": "Target exam date YYYY-MM-DD" },
+        "dailyStudyHoursTarget": { "type": "number", "description": "Planned daily study hours" },
+        "active": { "type": "boolean", "description": "Whether this plan is the active study plan" },
+        "aiRoadmapSummary": { "type": "string", "description": "AI-generated overall strategy summary" },
+        "weeklyTargets": { "type": "string", "description": "Array of weekly milestone strings" },
+        "monthlyTargets": { "type": "string", "description": "Array of monthly milestone strings" },
+        "yearlyTargets": { "type": "string", "description": "Array of yearly milestone strings" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "examGoal", "title", "durationType", "durationDays", "startDate", "examDate", "dailyStudyHoursTarget", "active", "createdAt", "updatedAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Subject belonging to a user's study plan.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "planId": { "type": "string" },
+        "name": { "type": "string" },
+        "colorHex": { "type": "integer" },
+        "targetDays": { "type": "integer" },
+        "dailyHoursAllocated": { "type": "number" },
+        "deadlineDate": { "type": "string" },
+        "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "planId", "name", "colorHex", "targetDays", "dailyHoursAllocated", "deadlineDate", "priority", "createdAt", "updatedAt"]
+    },
+    "Chapter": {
+      "title": "Chapter",
+      "description": "Chapter and topic milestones under a subject.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "title": { "type": "string" },
+        "topicsCount": { "type": "integer" },
+        "topicsCompleted": { "type": "integer" },
+        "topicNames": { "type": "string" },
+        "estimatedDays": { "type": "integer" },
+        "dailyHours": { "type": "number" },
+        "deadlineDate": { "type": "string" },
+        "revisionDate": { "type": "string" },
+        "testDate": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "IN_PROGRESS", "COMPLETED"] },
+        "revisionStage": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "subjectId", "subjectName", "title", "topicsCount", "topicsCompleted", "estimatedDays", "dailyHours", "deadlineDate", "status", "revisionStage", "createdAt", "updatedAt"]
+    },
+    "DailyTask": {
+      "title": "DailyTask",
+      "description": "Scheduled daily timetable slot and target.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" },
+        "title": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "chapterId": { "type": "string" },
+        "taskType": { "type": "string", "enum": ["STUDY", "REVISION", "MOCK_TEST", "RECOVERY"] },
+        "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "plannedMinutes": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "reschedulesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "startTime", "endTime", "title", "subjectName", "taskType", "priority", "plannedMinutes", "completed", "reschedulesCount", "createdAt", "updatedAt"]
+    },
+    "StudyLog": {
+      "title": "StudyLog",
+      "description": "Recorded focus timer session.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "subjectName", "durationMinutes", "createdAt", "updatedAt"]
+    },
+    "GoalItem": {
+      "title": "GoalItem",
+      "description": "Goal and deadline milestone tracker.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["SUBJECT", "SYLLABUS", "EXAM", "REVISION"] },
+        "subjectId": { "type": "string" },
+        "targetDays": { "type": "integer" },
+        "deadlineDate": { "type": "string" },
+        "progressPercent": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "category", "targetDays", "deadlineDate", "progressPercent", "completed", "createdAt", "updatedAt"]
+    },
+    "RevisionItem": {
+      "title": "RevisionItem",
+      "description": "Spaced-repetition revision milestone (1st, 2nd, 3rd, Final).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "chapterId": { "type": "string" },
+        "chapterTitle": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "stage": { "type": "string", "enum": ["FIRST", "SECOND", "THIRD", "FINAL"] },
+        "scheduledDate": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "chapterId", "chapterTitle", "subjectName", "stage", "scheduledDate", "completed", "createdAt", "updatedAt"]
+    },
+    "TestResult": {
+      "title": "TestResult",
+      "description": "Subject test & mock performance record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "testTitle": { "type": "string" },
+        "testDate": { "type": "string" },
+        "scoredMarks": { "type": "number" },
+        "totalMarks": { "type": "number" },
+        "percentage": { "type": "number" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "subjectName", "testTitle", "testDate", "scoredMarks", "totalMarks", "percentage", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/plans/{planId}": {
+      "schema": { "$ref": "#/entities/StudyPlan" },
+      "description": "User-owned study plans"
+    },
+    "/users/{userId}/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "User-owned subjects"
+    },
+    "/users/{userId}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/Chapter" },
+      "description": "User-owned chapters"
+    },
+    "/users/{userId}/dailyTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/DailyTask" },
+      "description": "User-owned daily timetable tasks"
+    },
+    "/users/{userId}/studyLogs/{logId}": {
+      "schema": { "$ref": "#/entities/StudyLog" },
+      "description": "User-owned study timer logs"
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/GoalItem" },
+      "description": "User-owned goals and deadlines"
+    },
+    "/users/{userId}/revisions/{revisionId}": {
+      "schema": { "$ref": "#/entities/RevisionItem" },
+      "description": "User-owned spaced-repetition revision schedules"
+    },
+    "/users/{userId}/testResults/{testId}": {
+      "schema": { "$ref": "#/entities/TestResult" },
+      "description": "User-owned test scores and analytics"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "My Study Mission",
+  "description": "Smart Study Planner & AI-Based Goal Tracker for 1-year, 2-year, and custom exam preparation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

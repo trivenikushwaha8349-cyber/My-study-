@@ -1,0 +1,308 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isStringList(val, maxSize) {
+      return val is list && val.size() <= maxSize && (val.size() == 0 || val[0] is string);
+    }
+
+    // --- VALIDATION HELPERS ---
+    function isValidStudyPlan(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.examGoal, 1, 80) &&
+             isBoundedString(data.title, 1, 140) &&
+             data.durationType in ['SIX_MONTHS', 'ONE_YEAR', 'TWO_YEARS', 'CUSTOM'] &&
+             data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 3650 &&
+             isBoundedString(data.startDate, 8, 20) &&
+             isBoundedString(data.examDate, 8, 20) &&
+             (data.dailyStudyHoursTarget is int || data.dailyStudyHoursTarget is float) &&
+             data.dailyStudyHoursTarget > 0 && data.dailyStudyHoursTarget <= 24 &&
+             data.active is bool &&
+             (!('aiRoadmapSummary' in data) || isBoundedString(data.aiRoadmapSummary, 0, 4000)) &&
+             (!('weeklyTargets' in data) || isStringList(data.weeklyTargets, 30)) &&
+             (!('monthlyTargets' in data) || isStringList(data.monthlyTargets, 30)) &&
+             (!('yearlyTargets' in data) || isStringList(data.yearlyTargets, 10));
+    }
+
+    function isValidSubject(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.planId, 0, 128) &&
+             isBoundedString(data.name, 1, 100) &&
+             data.colorHex is int &&
+             data.targetDays is int && data.targetDays >= 1 && data.targetDays <= 3650 &&
+             (data.dailyHoursAllocated is int || data.dailyHoursAllocated is float) &&
+             data.dailyHoursAllocated >= 0 && data.dailyHoursAllocated <= 24 &&
+             isBoundedString(data.deadlineDate, 0, 20) &&
+             data.priority in ['HIGH', 'MEDIUM', 'LOW'];
+    }
+
+    function isValidChapter(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.subjectId, 1, 128) &&
+             isBoundedString(data.subjectName, 1, 100) &&
+             isBoundedString(data.title, 1, 150) &&
+             data.topicsCount is int && data.topicsCount >= 1 && data.topicsCount <= 500 &&
+             data.topicsCompleted is int && data.topicsCompleted >= 0 && data.topicsCompleted <= data.topicsCount &&
+             (!('topicNames' in data) || isStringList(data.topicNames, 50)) &&
+             data.estimatedDays is int && data.estimatedDays >= 1 && data.estimatedDays <= 1000 &&
+             (data.dailyHours is int || data.dailyHours is float) &&
+             data.dailyHours >= 0 && data.dailyHours <= 24 &&
+             isBoundedString(data.deadlineDate, 0, 20) &&
+             (!('revisionDate' in data) || isBoundedString(data.revisionDate, 0, 20)) &&
+             (!('testDate' in data) || isBoundedString(data.testDate, 0, 20)) &&
+             data.status in ['PENDING', 'IN_PROGRESS', 'COMPLETED'] &&
+             data.revisionStage is int && data.revisionStage >= 0 && data.revisionStage <= 4;
+    }
+
+    function isValidDailyTask(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.date, 8, 20) &&
+             isBoundedString(data.startTime, 3, 20) &&
+             isBoundedString(data.endTime, 3, 20) &&
+             isBoundedString(data.title, 1, 180) &&
+             (!('subjectId' in data) || isBoundedString(data.subjectId, 0, 128)) &&
+             isBoundedString(data.subjectName, 1, 100) &&
+             (!('chapterId' in data) || isBoundedString(data.chapterId, 0, 128)) &&
+             data.taskType in ['STUDY', 'REVISION', 'MOCK_TEST', 'RECOVERY'] &&
+             data.priority in ['HIGH', 'MEDIUM', 'LOW'] &&
+             data.plannedMinutes is int && data.plannedMinutes >= 5 && data.plannedMinutes <= 1440 &&
+             data.completed is bool &&
+             data.reschedulesCount is int && data.reschedulesCount >= 0 && data.reschedulesCount <= 100;
+    }
+
+    function isValidStudyLog(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.date, 8, 20) &&
+             (!('subjectId' in data) || isBoundedString(data.subjectId, 0, 128)) &&
+             isBoundedString(data.subjectName, 1, 100) &&
+             data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 1440 &&
+             (!('notes' in data) || isBoundedString(data.notes, 0, 500));
+    }
+
+    function isValidGoalItem(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.title, 1, 180) &&
+             data.category in ['SUBJECT', 'SYLLABUS', 'EXAM', 'REVISION'] &&
+             (!('subjectId' in data) || isBoundedString(data.subjectId, 0, 128)) &&
+             data.targetDays is int && data.targetDays >= 1 && data.targetDays <= 3650 &&
+             isBoundedString(data.deadlineDate, 8, 20) &&
+             data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+             data.completed is bool;
+    }
+
+    function isValidRevisionItem(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.chapterId, 1, 128) &&
+             isBoundedString(data.chapterTitle, 1, 150) &&
+             isBoundedString(data.subjectName, 1, 100) &&
+             data.stage in ['FIRST', 'SECOND', 'THIRD', 'FINAL'] &&
+             isBoundedString(data.scheduledDate, 8, 20) &&
+             data.completed is bool;
+    }
+
+    function isValidTestResult(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             (!('subjectId' in data) || isBoundedString(data.subjectId, 0, 128)) &&
+             isBoundedString(data.subjectName, 1, 100) &&
+             isBoundedString(data.testTitle, 1, 150) &&
+             isBoundedString(data.testDate, 8, 20) &&
+             (data.scoredMarks is int || data.scoredMarks is float) && data.scoredMarks >= 0 &&
+             (data.totalMarks is int || data.totalMarks is float) && data.totalMarks > 0 &&
+             data.scoredMarks <= data.totalMarks &&
+             (data.percentage is int || data.percentage is float) && data.percentage >= 0 && data.percentage <= 100 &&
+             (!('notes' in data) || isBoundedString(data.notes, 0, 500));
+    }
+
+    // --- COLLECTION RULES ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create, update, delete: if false;
+
+      match /plans/{planId} {
+        allow get: if isOwner(userId) && isValidId(planId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(planId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'examGoal', 'title', 'durationType', 'durationDays', 'startDate', 'examDate', 'dailyStudyHoursTarget', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'examGoal', 'title', 'durationType', 'durationDays', 'startDate', 'examDate', 'dailyStudyHoursTarget', 'active', 'aiRoadmapSummary', 'weeklyTargets', 'monthlyTargets', 'yearlyTargets', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidStudyPlan(incoming());
+        allow update: if isOwner(userId) && isValidId(planId) &&
+                         isValidStudyPlan(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['examGoal', 'title', 'durationType', 'durationDays', 'startDate', 'examDate', 'dailyStudyHoursTarget', 'active', 'aiRoadmapSummary', 'weeklyTargets', 'monthlyTargets', 'yearlyTargets', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(planId);
+      }
+
+      match /subjects/{subjectId} {
+        allow get: if isOwner(userId) && isValidId(subjectId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(subjectId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'planId', 'name', 'colorHex', 'targetDays', 'dailyHoursAllocated', 'deadlineDate', 'priority', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'planId', 'name', 'colorHex', 'targetDays', 'dailyHoursAllocated', 'deadlineDate', 'priority', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidSubject(incoming());
+        allow update: if isOwner(userId) && isValidId(subjectId) &&
+                         isValidSubject(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['planId', 'name', 'colorHex', 'targetDays', 'dailyHoursAllocated', 'deadlineDate', 'priority', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(subjectId);
+      }
+
+      match /chapters/{chapterId} {
+        allow get: if isOwner(userId) && isValidId(chapterId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(chapterId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'subjectId', 'subjectName', 'title', 'topicsCount', 'topicsCompleted', 'estimatedDays', 'dailyHours', 'deadlineDate', 'status', 'revisionStage', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'subjectId', 'subjectName', 'title', 'topicsCount', 'topicsCompleted', 'topicNames', 'estimatedDays', 'dailyHours', 'deadlineDate', 'revisionDate', 'testDate', 'status', 'revisionStage', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidChapter(incoming());
+        allow update: if isOwner(userId) && isValidId(chapterId) &&
+                         isValidChapter(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['subjectId', 'subjectName', 'title', 'topicsCount', 'topicsCompleted', 'topicNames', 'estimatedDays', 'dailyHours', 'deadlineDate', 'revisionDate', 'testDate', 'status', 'revisionStage', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(chapterId);
+      }
+
+      match /dailyTasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(taskId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'date', 'startTime', 'endTime', 'title', 'subjectName', 'taskType', 'priority', 'plannedMinutes', 'completed', 'reschedulesCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'date', 'startTime', 'endTime', 'title', 'subjectId', 'subjectName', 'chapterId', 'taskType', 'priority', 'plannedMinutes', 'completed', 'reschedulesCount', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidDailyTask(incoming());
+        allow update: if isOwner(userId) && isValidId(taskId) &&
+                         isValidDailyTask(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['date', 'startTime', 'endTime', 'title', 'subjectId', 'subjectName', 'chapterId', 'taskType', 'priority', 'plannedMinutes', 'completed', 'reschedulesCount', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /studyLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(logId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'date', 'subjectName', 'durationMinutes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'date', 'subjectId', 'subjectName', 'durationMinutes', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidStudyLog(incoming());
+        allow update: if isOwner(userId) && isValidId(logId) &&
+                         isValidStudyLog(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['date', 'subjectId', 'subjectName', 'durationMinutes', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /goals/{goalId} {
+        allow get: if isOwner(userId) && isValidId(goalId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(goalId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'title', 'category', 'targetDays', 'deadlineDate', 'progressPercent', 'completed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'category', 'subjectId', 'targetDays', 'deadlineDate', 'progressPercent', 'completed', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidGoalItem(incoming());
+        allow update: if isOwner(userId) && isValidId(goalId) &&
+                         isValidGoalItem(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'subjectId', 'targetDays', 'deadlineDate', 'progressPercent', 'completed', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(goalId);
+      }
+
+      match /revisions/{revisionId} {
+        allow get: if isOwner(userId) && isValidId(revisionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(revisionId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'chapterId', 'chapterTitle', 'subjectName', 'stage', 'scheduledDate', 'completed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'chapterId', 'chapterTitle', 'subjectName', 'stage', 'scheduledDate', 'completed', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidRevisionItem(incoming());
+        allow update: if isOwner(userId) && isValidId(revisionId) &&
+                         isValidRevisionItem(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['chapterId', 'chapterTitle', 'subjectName', 'stage', 'scheduledDate', 'completed', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(revisionId);
+      }
+
+      match /testResults/{testId} {
+        allow get: if isOwner(userId) && isValidId(testId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(testId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'subjectName', 'testTitle', 'testDate', 'scoredMarks', 'totalMarks', 'percentage', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'subjectId', 'subjectName', 'testTitle', 'testDate', 'scoredMarks', 'totalMarks', 'percentage', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidTestResult(incoming());
+        allow update: if isOwner(userId) && isValidId(testId) &&
+                         isValidTestResult(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['subjectId', 'subjectName', 'testTitle', 'testDate', 'scoredMarks', 'totalMarks', 'percentage', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(testId);
+      }
+    }
+  }
+}
